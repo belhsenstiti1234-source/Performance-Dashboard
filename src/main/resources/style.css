@@ -1,0 +1,30 @@
+.root { -fx-base:#19263c; -fx-background:#0d1626; -fx-font-size:14px; -fx-accent:#44dfbe; -fx-focus-color:#44dfbe; -fx-faint-focus-color:transparent; }
+.label,.check-box,.combo-box .list-cell,.text-field { -fx-text-fill:#f1f5ff; }
+.header { -fx-background-color:#111e32; -fx-padding:16 34; }
+.logo,.primary { -fx-background-color:#5ce5bf; -fx-text-fill:#092921; -fx-font-weight:bold; -fx-background-radius:10; }
+.logo { -fx-font-size:21px; -fx-padding:4 10; }
+.brand,.section { -fx-font-weight:bold; -fx-font-size:17px; }
+.title,.value { -fx-font-weight:bold; -fx-font-size:28px; }
+.muted { -fx-text-fill:#aabbd2; -fx-font-size:13px; }
+.card { -fx-background-color:#162338; -fx-background-radius:16; -fx-padding:16 20; -fx-border-color:#263650; -fx-border-radius:16; }
+.highlight { -fx-background-color:linear-gradient(to bottom right,#154944,#153137); -fx-border-color:#287568; }
+.highlight .value,.accent,.active { -fx-text-fill:#65edc9; }
+.highlight .muted { -fx-text-fill:#c2dedc; }
+.button { -fx-padding:10 17; -fx-cursor:hand; -fx-font-weight:bold; -fx-background-radius:10; }
+.soft { -fx-background-color:#20304a; -fx-text-fill:#c6d3e6; }
+.active { -fx-background-color:#16463f; }
+.button:hover { -fx-opacity:0.83; }
+.scroll-pane,.scroll-pane > .viewport,.chart-plot-background { -fx-background-color:transparent; -fx-padding:0; }
+.chart { -fx-padding:0; }
+.axis { -fx-tick-label-fill:#9cadc6; -fx-tick-label-font-size:12px; }
+.axis-tick-mark,.axis-minor-tick-mark,.chart-vertical-grid-lines { -fx-stroke:transparent; }
+.chart-horizontal-grid-lines,.chart-horizontal-zero-line { -fx-stroke:#2b3c58; }
+.chart-series-area-line { -fx-stroke:#54e2bd; -fx-stroke-width:2.7px; }
+.chart-series-area-fill { -fx-fill:linear-gradient(to bottom,rgba(60,225,182,0.32),rgba(60,225,182,0.01)); }
+.chart-area-symbol { -fx-background-color:#57e7c2,#162338; -fx-background-insets:0,2; -fx-padding:4; }
+.chart-area-symbol:hover { -fx-background-color:white; }
+.text-field,.combo-box,.check-box .box { -fx-background-color:#223552; -fx-background-radius:7; -fx-padding:7; }
+.combo-box { -fx-padding:3; }
+.check-box:selected .box { -fx-background-color:#59dfbe; }
+.check-box:selected .mark { -fx-background-color:#10293a; }
+.text-field:focused,.combo-box:focused { -fx-background-color:#345172; }

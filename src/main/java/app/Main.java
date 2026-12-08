@@ -1,0 +1,329 @@
+package app;
+
+import javafx.application.Application;
+import javafx.geometry.*;
+import javafx.scene.*;
+import javafx.scene.chart.*;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.stage.Stage;
+import java.nio.file.*;
+import java.util.*;
+import java.time.LocalDate;
+import static app.History.*;
+
+public class Main extends Application {
+    private final Path file = Path.of("dashboard.db").toAbsolutePath();
+    private final BorderPane root = new BorderPane();
+    private History history, previous;
+    private int period=30;
+    private Stage stage;
+    private Store store;
+    private final Properties names=new Properties();
+
+    @Override public void stop() throws Exception { if(store!=null) store.close(); }
+    private void export() {
+        try {
+            history.write(Path.of("scores30.txt"));
+            new Alert(Alert.AlertType.INFORMATION,"Die letzten 30 Einträge wurden in scores30.txt exportiert.").showAndWait();
+        } catch(Exception e) { error(e); }
+    }
+
+    public static void main(String[] args) { launch(args); }
+
+    static Label label(String text, String style) {
+        var l = new Label(text);
+        l.getStyleClass().add(style);
+        return l;
+    }
+    static Button button(String text, Runnable action, String style) {
+        var b = new Button(text);
+        b.getStyleClass().add(style);
+        b.setOnAction(e -> action.run());
+        return b;
+    }
+    static Region gap() {
+        var r = new Region();
+        HBox.setHgrow(r,Priority.ALWAYS);
+        return r;
+    }
+    static HBox row(Node... nodes) {
+        var box=new HBox(14,nodes);
+        box.setAlignment(Pos.CENTER_LEFT);
+        return box;
+    }
+    static VBox card(Node... nodes) {
+        var box=new VBox(9,nodes);
+        box.getStyleClass().add("card");
+        HBox.setHgrow(box,Priority.ALWAYS);
+        return box;
+    }
+    static ScrollPane scroll(Node content) {
+        var s=new ScrollPane(content);
+        s.setFitToWidth(true);
+        s.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        return s;
+    }
+    private void error(Exception e) {
+        var alert=new Alert(Alert.AlertType.ERROR,e.getMessage()+"\n"+file);
+        alert.initOwner(stage);
+        alert.setHeaderText("Datei konnte nicht verarbeitet werden");
+        alert.showAndWait();
+    }
+
+    @Override public void start(Stage window) {
+        stage=window;
+        try {
+            var config=Path.of("private.properties");
+            if(Files.exists(config)) try(var reader=Files.newBufferedReader(config)) { names.load(reader); }
+            store=new Store(file,Path.of("scores30.txt"));
+            history=store.load();
+        }
+        catch(Exception e) { error(e); javafx.application.Platform.exit(); return; }
+        var scene=new Scene(root,1100,800);
+        scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/style.css")).toExternalForm());
+        stage.setScene(scene);
+        stage.setTitle("Performance Dashboard");
+        stage.setMinWidth(930);
+        stage.setMinHeight(600);
+        dashboard();
+        stage.show();
+    }
+
+    private void header(String action, Runnable callback) {
+        var top=row(label("P","logo"),label("Performance Dashboard","brand"),gap(),
+                button("TXT exportieren",this::export,"soft"),label("●   SQLite lokal","muted"),button(action,callback,"primary"));
+        top.getStyleClass().add("header");
+        root.setTop(top);
+    }
+
+    private VBox metric(String title, String value, String caption) {
+        var tile=card(label(title,"muted"),label(value,"value"),label(caption,"muted"));
+        tile.setPrefWidth(240);
+        return tile;
+    }
+
+    private void dashboard() {
+        header("+   Tag erfassen",()->new Entry().open(LocalDate.now()));
+        var s=history.stats(period);
+        boolean week=period==7;
+        var last=history.days().getLast();
+        var cards=row(metric("Letzter Score",pct(last.score()),time(last.minutes())+" Fokus"),
+                metric("Durchschnitt",pct(s.mean()),week?"Ziel   75–80 %":"Ziel   72–75 %"),
+                metric("Deep Work",time(s.minutes()),week?"Ziel   25 h":"Ziel   100 h"),
+                metric("Stable Streak",""+history.streak(),"Ziel   20"));
+        ((VBox)cards.getChildren().getFirst()).getStyleClass().add("highlight");
+        var heading=row(label("Deine Übersicht","title"),gap(),
+                button("7 Tage",()->{ period=7; dashboard(); },week?"active":"soft"),
+                button("30 Tage",()->{ period=30; dashboard(); },week?"soft":"active"));
+        var x=new NumberAxis(1,period,week?1:3);
+        x.setMinorTickVisible(false);
+        var y=new NumberAxis();
+        y.setMinorTickVisible(false);
+        var chart=new AreaChart<Number,Number>(x,y);
+        chart.setAnimated(false);
+        chart.setLegendVisible(false);
+        chart.setCreateSymbols(true);
+        chart.setPrefHeight(228);
+        var series=new XYChart.Series<Number,Number>();
+        for(int i=1;i<=period;i++) {
+            Day d=history.days().get(29-period+i);
+            var point=new XYChart.Data<Number,Number>(i,d.score()/100.0);
+            var dot=new StackPane();
+            Tooltip.install(dot,new Tooltip(pct(d.score())+"   •   "+time(d.minutes())+"   •   Clean "+(d.clean()?"+":"−")));
+            point.setNode(dot);
+            series.getData().add(point);
+        }
+        chart.getData().add(series);
+        var graph=card(row(label("Score-Verlauf in %","section"),gap(),label("Ältester → neuester Eintrag","muted")),chart);
+        var details=row(metric("Median",pct(s.median()),week?"Ziel   75 %":"Ziel   72 %"),
+                metric("Minimum",pct(s.low()),week?"Ziel   60 %":"Ziel   55 %"),
+                metric("Standardabweichung",pct(s.deviation()),week?"Ziel   < 12 %":"Ziel   < 10 %"),
+                metric("Bester Durchschnitt",pct(week?history.best7():history.best30()),week?"Ziel   95 %":"Ziel   90 %"));
+        var body=new VBox(14,heading,cards,graph,details);
+        if(previous!=null) {
+            var p=previous.stats(period);
+            var delta=label("Gespeichert   •   Änderung zum vorherigen Fenster in Prozentpunkten","section");
+            body.getChildren().add(1,card(delta,label("Ø %+.2f    Median %+.2f    Minimum %+.2f    σ %+.2f    Fokus %+d min    Rekord %+.2f    Streak %+d".formatted(
+                    (s.mean()-p.mean())/100.,(s.median()-p.median())/100.,(s.low()-p.low())/100.,
+                    (s.deviation()-p.deviation())/100.,s.minutes()-p.minutes(),
+                    (week?history.best7()-previous.best7():history.best30()-previous.best30())/100.,
+                    history.streak()-previous.streak()),"muted")));
+        }
+        body.getChildren().add(label(file.toString(),"muted"));
+        body.setPadding(new Insets(24,34,32,34));
+        root.setCenter(scroll(body));
+    }
+
+    private class Entry {
+        final ComboBox<String> mode=choice("Klausurenphase","Sonntag","Frühschicht","Spätschicht","Besuch","Vorlesungszeit","Semesterferien");
+        final ComboBox<String> sport=choice("Kein Sport","Leicht / Dehnen","Intensiv");
+        final ComboBox<String> early=choice("0","60","90","120");
+        final ComboBox<String> late=choice("0","30","60","90","120");
+        final TextField minutes=new TextField("0"), bed=new TextField("23:15"), wake=new TextField("07:00"),
+                units=new TextField("0"), lectures=new TextField("0"), active=new TextField("0");
+        final CheckBox clean=new CheckBox("Clean • kein Nikotin, Rauchen oder Vapen");
+        final CheckBox recent=new CheckBox("Gestern oder vorgestern intensiv trainiert");
+        final CheckBox nap=new CheckBox("Geduscht und Power-Nap nach der Schicht (30–90 min)");
+        final VBox habits=checks("Kleidung, Rucksack und Frühstück vorbereitet","Journal und Lernplan für morgen aktualisiert","Geschirr gespült","Körperpflege erledigt");
+        final VBox bonus=checks("Informatik-Skill geübt (1 h)   +5","Abendliche Deep-Work-Wiederholung (1 h)   +5",
+                "Hörbuch-Zusammenfassung und NotebookLM-Quiz (1 h)   +5","Mathe- oder Logikaufgabe komplett gelöst (Schritte 1–6)   +5",
+                "Wirtschaft, Politik oder Allgemeinwissen mit Quiz   +3",names.getProperty("exercise","Zusatzübung   +3"),"Sauna   +3",
+                "Networking • 10 min Gespräch oder Kontakt erhalten   +3",names.getProperty("supplements","Persönliche Routine   +1"));
+        final VBox malus=checks("Über 30 min mit Planen oder Optimieren verloren",
+                names.getProperty("personal","Persönliche Grenze überschritten"),
+                "Zeit durch Scrollen oder Medienkonsum verloren","Impulsiv oder unnötig Geld ausgegeben");
+        final VBox fields=new VBox(12), preview=card();
+        final Button save=button("Tag speichern",this::save,"primary");
+        Score result;
+
+        ComboBox<String> choice(String... items) {
+            var c=new ComboBox<String>();
+            c.getItems().addAll(items);
+            c.getSelectionModel().selectFirst();
+            return c;
+        }
+        VBox checks(String... names) {
+            var group=new VBox(10);
+            for(String name:names) {
+                var c=new CheckBox(name);
+                c.setWrapText(true);
+                c.selectedProperty().addListener(o->update());
+                group.getChildren().add(c);
+            }
+            return group;
+        }
+        int count(VBox group) {
+            return (int)group.getChildren().stream().filter(n->((CheckBox)n).isSelected()).count();
+        }
+        int modeId() { return mode.getSelectionModel().getSelectedIndex()+1; }
+        HBox field(String name, Control input) {
+            input.setPrefWidth(184);
+            return row(label(name,"plain"),gap(),input);
+        }
+        void rebuild() {
+            int id=modeId();
+            fields.getChildren().setAll(field("Tagesmodus",mode),
+                    field(id==4?"Fokus am Morgen (min)":"Deep Work (min)",id==3?early:id==4?late:minutes));
+            if(id==3 && early.getValue().equals("0")) fields.getChildren().add(field("NotebookLM-Einheiten (0–3)",units));
+            if(id==6) fields.getChildren().addAll(field("Veranstaltungen (0–20)",lectures),field("Davon aktiv",active));
+            if(id!=5) fields.getChildren().add(field("Einschlafzeit (HH:mm)",bed));
+            fields.getChildren().addAll(field("Aufgestanden (HH:mm)",wake),field("Sport",sport),recent,clean);
+            if(id==3) fields.getChildren().add(nap);
+            update();
+        }
+        final DatePicker date=new DatePicker();
+        String original;
+        List<CheckBox> boxes() {
+            var list=new ArrayList<>(List.of(clean,recent,nap));
+            for(var group:List.of(habits,bonus,malus))
+                for(var node:group.getChildren()) list.add((CheckBox)node);
+            return list;
+        }
+        String encode() {
+            var data=new StringJoiner(";");
+            for(var c:List.of(mode,sport,early,late)) data.add(""+c.getSelectionModel().getSelectedIndex());
+            for(var f:List.of(minutes,bed,wake,units,lectures,active)) data.add(f.getText().replace(";",""));
+            for(var c:boxes()) data.add(c.isSelected()?"1":"0");
+            return data.toString();
+        }
+        void open(LocalDate day) {
+            date.setEditable(false);
+            date.setValue(day);
+            try {
+                original=store.form(day);
+                if(original!=null) {
+                    var values=Arrays.asList(original.split(";",-1)).iterator();
+                    for(var c:List.of(mode,sport,early,late)) c.getSelectionModel().select(Integer.parseInt(values.next()));
+                    for(var f:List.of(minutes,bed,wake,units,lectures,active)) f.setText(values.next());
+                    for(var c:boxes()) c.setSelected(values.next().equals("1"));
+                    save.setText("Änderungen speichern");
+                }
+            } catch(Exception e) { error(e); return; }
+            date.setOnAction(e->{
+                LocalDate chosen=date.getValue();
+                if(chosen==null || chosen.equals(day)) return;
+                date.setValue(day);
+                if(chosen.isAfter(LocalDate.now())) {
+                    new Alert(Alert.AlertType.WARNING,"Bitte heute oder einen früheren Tag wählen.").showAndWait();
+                    return;
+                }
+                new Entry().open(chosen);
+            });
+            header("Zur Übersicht",Main.this::dashboard);
+            mode.setOnAction(e->rebuild());
+            early.setOnAction(e->rebuild());
+            late.setOnAction(e->update());
+            sport.setOnAction(e->update());
+            for(var f:List.of(minutes,bed,wake,units,lectures,active)) f.textProperty().addListener(o->update());
+            for(var c:List.of(clean,recent,nap)) c.selectedProperty().addListener(o->update());
+            var form=new VBox(16,row(label(original==null?"Tag erfassen":"Tag bearbeiten","title"),gap(),date),card(label("Fokus & Erholung","section"),fields),
+                    card(label("Abendroutine","section"),habits),card(label("Bonus  ·  maximal +10 Punkte","section"),bonus),
+                    card(label("Malus  ·  je −3 Punkte","section"),malus));
+            form.setPadding(new Insets(24,20,30,34));
+            var side=new VBox(16,preview,save);
+            side.setPadding(new Insets(28,34,28,4));
+            side.setPrefWidth(350);
+            save.setMaxWidth(Double.MAX_VALUE);
+            var layout=new BorderPane(scroll(form));
+            layout.setRight(scroll(side));
+            root.setCenter(layout);
+            rebuild();
+        }
+        int read(TextField f,int max,String name) {
+            if(!f.getText().matches("[0-9]{1,4}") || Integer.parseInt(f.getText())>max)
+                throw new IllegalArgumentException(name+" bitte von 0 bis "+max+" eingeben.");
+            return Integer.parseInt(f.getText());
+        }
+        int clock(TextField f) {
+            if(!f.getText().matches("([01]?[0-9]|2[0-3]):[0-5][0-9]"))
+                throw new IllegalArgumentException("Uhrzeit im Format HH:mm eingeben.");
+            String[] parts=f.getText().split(":");
+            return Integer.parseInt(parts[0])*60+Integer.parseInt(parts[1]);
+        }
+        HBox item(String name,int value) { return row(label(name,"muted"),gap(),label(pct(value),"plain")); }
+        void update() {
+            try {
+                int id=modeId();
+                int m=id==3?Integer.parseInt(early.getValue()):id==4?Integer.parseInt(late.getValue()):read(minutes,1000,"Fokus");
+                int events=id==6?read(lectures,20,"Veranstaltungen"):0;
+                int extra=0;
+                for(int i=0;i<9;i++) if(((CheckBox)bonus.getChildren().get(i)).isSelected())
+                    extra+=i<4?500:i<8?300:100;
+                result=Score.calculate(id,m,id==3 && m==0?read(units,3,"Einheiten"):0,events,
+                        id==6?read(active,events,"Aktive Termine"):0,id==5?0:clock(bed),clock(wake),
+                        sport.getSelectionModel().getSelectedIndex(),recent.isSelected(),clean.isSelected(),
+                        count(habits),nap.isSelected(),extra,count(malus));
+                Score r=result;
+                bonus.setDisable(!r.stable());
+                save.setDisable(false);
+                preview.getChildren().setAll(label("TAGES-SCORE","muted"),label(pct(r.total()),"title"),
+                        label(r.stable()?"●   Stabil  ·  Bonus aktiv":"○   Bonus gesperrt","accent"),
+                        item("Deep Work",r.focus()),item("Schlaf",r.sleep()),item("Sport",r.sport()),
+                        item("Clean",r.clean()),item("Struktur",r.routine()),item("Recovery",r.recovery()),
+                        new Separator(),item("Basis",r.raw()),item("Korrigiert  × "+number(r.factor()),r.corrected()),
+                        item("+ Bonus",r.extra()),item("− Malus",r.penalty()),
+                        label("Stabil ab 60 % korrigiert,\n60 min Fokus und Clean.","muted"));
+            } catch(IllegalArgumentException ex) {
+                save.setDisable(true);
+                bonus.setDisable(true);
+                var warning=label(ex.getMessage(),"plain");
+                warning.setWrapText(true);
+                preview.getChildren().setAll(warning);
+            }
+        }
+        void save() {
+            var confirm=new Alert(Alert.AlertType.CONFIRMATION,"Eine Sicherung des bisherigen Verlaufs bleibt erhalten.",ButtonType.CANCEL,ButtonType.OK);
+            confirm.initOwner(stage);
+            confirm.setHeaderText(pct(result.total())+" für "+date.getValue()+" speichern?");
+            if(confirm.showAndWait().orElse(ButtonType.CANCEL)!=ButtonType.OK) return;
+            try {
+                store.save(date.getValue(),result,encode(),original);
+                var next=store.load();
+                previous=history;
+                history=next;
+                dashboard();
+            } catch(Exception e) { error(e); }
+        }
+    }
+}
