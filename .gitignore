@@ -1,0 +1,7 @@
+target/
+scores30.txt*
+.idea/
+*.iml
+*.db*
+private.properties
+.runtime/
