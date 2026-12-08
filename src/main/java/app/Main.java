@@ -19,6 +19,7 @@ public class Main extends Application {
     private int period=30;
     private Stage stage;
     private Store store;
+    private Updates updates;
     private final Properties names=new Properties();
 
     @Override public void stop() throws Exception { if(store!=null) store.close(); }
@@ -74,6 +75,7 @@ public class Main extends Application {
     @Override public void start(Stage window) {
         stage=window;
         try {
+            if(Boolean.getBoolean("dashboard.installed") && !ImportData.prepare(window,file)) { javafx.application.Platform.exit(); return; }
             var config=Path.of("private.properties");
             if(Files.exists(config)) try(var reader=Files.newBufferedReader(config)) { names.load(reader); }
             store=new Store(file,Path.of("scores30.txt"));
@@ -83,16 +85,19 @@ public class Main extends Application {
         var scene=new Scene(root,1100,800);
         scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/style.css")).toExternalForm());
         stage.setScene(scene);
-        stage.setTitle("Performance Dashboard");
+        stage.getIcons().add(new javafx.scene.image.Image(getClass().getResourceAsStream("/icon.png")));
+        stage.setTitle("Performance Dashboard " + Updates.VERSION);
+        if(Boolean.getBoolean("dashboard.installed")) updates = new Updates(stage);
         stage.setMinWidth(930);
         stage.setMinHeight(600);
         dashboard();
         stage.show();
+        if(updates!=null) updates.check(false);
     }
 
     private void header(String action, Runnable callback) {
         var top=row(label("P","logo"),label("Performance Dashboard","brand"),gap(),
-                button("TXT exportieren",this::export,"soft"),label("●   SQLite lokal","muted"),button(action,callback,"primary"));
+                button("TXT exportieren",this::export,"soft"),updates==null ? label("●   SQLite lokal","muted") : updates.button(),button(action,callback,"primary"));
         top.getStyleClass().add("header");
         root.setTop(top);
     }

@@ -5,3 +5,7 @@ scores30.txt*
 *.db*
 private.properties
 .runtime/
+
+dist/
+/Performance-Dashboard-Setup.exe
+/update.properties

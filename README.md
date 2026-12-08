@@ -32,3 +32,19 @@ Die SQLite-Datei dashboard.db enthält den Ausgangsbestand und alle neuen Eintr�
 - DashboardTest.java prüft Grenzwerte, Import, Korrekturen, Neustart und Export.
 
 Grundlage ist das bereitgestellte C-Programm tag.c. Eingesetzt werden [OpenJFX](https://openjfx.io/), [SQLite JDBC](https://github.com/xerial/sqlite-jdbc) und [JUnit](https://junit.org/).
+
+## Windows-Installation und Updates ab 1.1.0
+
+Lade [Performance-Dashboard-Setup.exe](https://github.com/belhsenstiti1234-source/Performance-Dashboard/releases/latest/download/Performance-Dashboard-Setup.exe) aus dem neuesten stabilen Release. Das ältere Setup ohne Update-Funktion benötigt einmalig das neue Setup. Schließe vorher alle Dashboard-Fenster. Das Setup enthält Java und JavaFX für Windows x64, erstellt eine Desktop-Verknüpfung und ist nicht digital signiert.
+
+Die installierte App nutzt `%LOCALAPPDATA%\PerformanceDashboard\Data` für SQLite, Sicherung und TXT-Export. Dieser Ordner bleibt bei Aktualisierung und Deinstallation erhalten. Beim ersten Start ohne Datenbank kannst du eine Kopie aus dem Projekt übernehmen. Die Entwicklungsversion aus IntelliJ oder Start.bat arbeitet weiterhin im Projektordner. Die beiden Datenbanken synchronisieren sich nicht.
+
+Nur die installierte App prüft beim Start im Hintergrund die öffentliche Datei update.properties bei GitHub. Bei Verbindungsproblemen bleibt das Dashboard benutzbar. „Updates prüfen“ wiederholt die Anfrage. Es werden keine Scores übermittelt. Ein neues Setup wird nach Zustimmung aus dem passenden Versionstag geladen und per SHA-256 mit dem Manifest verglichen. Das prüft die Integrität, ersetzt keine unabhängige Signatur. Speichere offene Eingaben vor der zweiten Bestätigung. Sie startet das Setup und beendet die App. Nach einem Abbruch kannst du die Prüfung wiederholen.
+
+## Version veröffentlichen
+
+1. In pom.xml die Projektversion und in src/main/resources/version.txt dieselbe neue Version im Format X.Y.Z eintragen.
+2. Änderungen gemeinsam nach main bringen. Der Workflow Windows release reagiert auf die Änderung der Versionsdatei. Alternativ lässt er sich unter Actions manuell starten, solange der Tag noch nicht veröffentlicht wurde.
+3. Der Ubuntu-Runner führt Maven-Tests aus, prüft die Prüfsummen von Zulu FX und SQLite JDBC, baut Launcher und Setup mit NSIS und veröffentlicht das Setup mit update.properties. Bereits veröffentlichte Versionen nicht überschreiben.
+
+Für einen lokalen Build unter Linux in einem frischen Checkout mit JDK 21, Maven, NSIS, curl und unzip den Befehl `bash packaging/build.sh` verwenden. Der Build übernimmt nur das kompilierte Programm, SQLite JDBC und die Windows-Runtime.

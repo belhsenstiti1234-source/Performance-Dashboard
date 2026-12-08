@@ -13,6 +13,7 @@ Fetch 'https://repo.maven.apache.org/maven2/org/openjfx/javafx-graphics/21.0.6/j
 Fetch 'https://repo.maven.apache.org/maven2/org/openjfx/javafx-controls/21.0.6/javafx-controls-21.0.6-win.jar' '.runtime/fx/controls.jar' 'df877b7d330abeed47f2cae466a54f338cccf9d81bf29c464f5a948ee49e4f72'
 Fetch 'https://repo.maven.apache.org/maven2/org/xerial/sqlite-jdbc/3.49.1.0/sqlite-jdbc-3.49.1.0.jar' '.runtime/sqlite.jar' '5c8609d2ca341deb8c6f71778974b5ba4995c7d32d7c7c89d9392a3e72c39291'
 
+Copy-Item src/main/resources/* target/classes/ -Force
 $files = (Get-ChildItem src/main/java/app/*.java).FullName
 javac --release 21 -encoding UTF-8 --module-path .runtime/fx --add-modules javafx.controls -d target/classes $files
 if ($LASTEXITCODE -ne 0) { throw 'Kompilierung fehlgeschlagen' }
