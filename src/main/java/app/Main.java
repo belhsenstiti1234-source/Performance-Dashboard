@@ -103,7 +103,19 @@ public class Main extends Application {
     }
 
     private VBox metric(String title, String value, String caption) {
-        var tile=card(label(title,"muted"),label(value,"value"),label(caption,"muted"));
+        return metric(title,value,caption,null);
+    }
+
+    static String goalColor(int achieved, int target) {
+        if (2L * achieved < target) return "goal-red";
+        if (4L * achieved <= 3L * target) return "goal-yellow";
+        return "goal-green";
+    }
+
+    private VBox metric(String title, String value, String caption, String color) {
+        Label number=label(value,"value");
+        if(color!=null) number.getStyleClass().add(color);
+        var tile=card(label(title,"muted"),number,label(caption,"muted"));
         tile.setPrefWidth(240);
         return tile;
     }
@@ -114,9 +126,9 @@ public class Main extends Application {
         boolean week=period==7;
         var last=history.days().getLast();
         var cards=row(metric("Letzter Score",pct(last.score()),time(last.minutes())+" Fokus"),
-                metric("Durchschnitt",pct(s.mean()),week?"Ziel   75–80 %":"Ziel   72–75 %"),
-                metric("Deep Work",time(s.minutes()),week?"Ziel   25 h":"Ziel   100 h"),
-                metric("Stable Streak",""+history.streak(),"Ziel   20"));
+                metric("Durchschnitt",pct(s.mean()),week?"Ziel   75–80 %":"Ziel   72–75 %",goalColor(s.mean(),week?7500:7200)),
+                metric("Deep Work",time(s.minutes()),week?"Ziel   25 h":"Ziel   100 h",goalColor(s.minutes(),week?1500:6000)),
+                metric("Stable Streak",""+history.streak(),"Ziel   20",goalColor(history.streak(),20)));
         ((VBox)cards.getChildren().getFirst()).getStyleClass().add("highlight");
         var heading=row(label("Deine Übersicht","title"),gap(),
                 button("7 Tage",()->{ period=7; dashboard(); },week?"active":"soft"),
@@ -141,10 +153,10 @@ public class Main extends Application {
         }
         chart.getData().add(series);
         var graph=card(row(label("Score-Verlauf in %","section"),gap(),label("Ältester → neuester Eintrag","muted")),chart);
-        var details=row(metric("Median",pct(s.median()),week?"Ziel   75 %":"Ziel   72 %"),
-                metric("Minimum",pct(s.low()),week?"Ziel   60 %":"Ziel   55 %"),
-                metric("Standardabweichung",pct(s.deviation()),week?"Ziel   < 12 %":"Ziel   < 10 %"),
-                metric("Bester Durchschnitt",pct(week?history.best7():history.best30()),week?"Ziel   95 %":"Ziel   90 %"));
+        var details=row(metric("Median",pct(s.median()),week?"Ziel   75 %":"Ziel   72 %",goalColor(s.median(),week?7500:7200)),
+                metric("Minimum",pct(s.low()),week?"Ziel   60 %":"Ziel   55 %",goalColor(s.low(),week?6000:5500)),
+                metric("Standardabweichung",pct(s.deviation()),week?"Ziel   < 12 %":"Ziel   < 10 %",goalColor(week?1200:1000,s.deviation())),
+                metric("Bester Durchschnitt",pct(week?history.best7():history.best30()),week?"Ziel   95 %":"Ziel   90 %",goalColor(week?history.best7():history.best30(),week?9500:9000)));
         var body=new VBox(14,heading,cards,graph,details);
         if(previous!=null) {
             var p=previous.stats(period);

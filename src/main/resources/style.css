@@ -28,3 +28,7 @@
 .check-box:selected .box { -fx-background-color:#59dfbe; }
 .check-box:selected .mark { -fx-background-color:#10293a; }
 .text-field:focused,.combo-box:focused { -fx-background-color:#345172; }
+
+.value.goal-red { -fx-text-fill: #ff8585; }
+.value.goal-yellow { -fx-text-fill: #ffd166; }
+.value.goal-green { -fx-text-fill: #62e5a5; }
