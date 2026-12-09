@@ -23,6 +23,17 @@ class StudyPlanTest {
         assertEquals(4500,p.apply(base,1,earned).focus());
         assertEquals(p.earned(120,0,0,0),p.earned(180,0,0,0));
     }
+    @Test void shorterWorkDays() {
+        for(var day:java.util.List.of(DayOfWeek.THURSDAY,DayOfWeek.FRIDAY)) {
+            var p=StudyPlan.on(day);
+            assertEquals(90,p.goal());
+            assertEquals(120,StudyPlan.on(day,true).goal());
+            assertEquals(40*p.goal(),p.earned(120,0,0,0));
+            assertEquals(80*p.goal(),p.earned(90,90,0,0));
+            assertEquals(105,p.factor(p.earned(90,90,0,0)));
+        }
+    }
+
     @Test void allDays() {
         for(var day:DayOfWeek.values()){
             var p=StudyPlan.on(day);

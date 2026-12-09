@@ -6,12 +6,16 @@ import java.util.List;
 record StudyPlan(int goal, String first, String second, String geminiFirst, String geminiSecond,
                  List<String> automations, String work) {
     static StudyPlan on(DayOfWeek day) {
+        return on(day, false);
+    }
+
+    static StudyPlan on(DayOfWeek day, boolean historicalTargets) {
         return switch(day) {
             case MONDAY -> new StudyPlan(120,"Betriebssysteme","Proseminar","Data Science","HCI",List.of("SWEETS+Exercism","Algebra"),"4,5 h");
             case TUESDAY -> new StudyPlan(180,"Lineare Algebra","DSA","GBS","SWT",List.of("Prog I"),"");
             case WEDNESDAY -> new StudyPlan(180,"Programmieren I","Software-Technik","Verteilte Systeme","Data Science",List.of("DSA","GBS"),"");
-            case THURSDAY -> new StudyPlan(120,"Programmieren I","Verteilte Systeme","SWT","HCI",List.of("SWEETS+Exercism","Algebra"),"7,5 h");
-            case FRIDAY -> new StudyPlan(120,"DSA","Verteilte Systeme","GBS","SWT",List.of("SWEETS+Exercism"),"8 h");
+            case THURSDAY -> new StudyPlan(historicalTargets ? 120 : 90,"Programmieren I","Verteilte Systeme","SWT","HCI",List.of("SWEETS+Exercism","Algebra"),"7,5 h");
+            case FRIDAY -> new StudyPlan(historicalTargets ? 120 : 90,"DSA","Verteilte Systeme","GBS","SWT",List.of("SWEETS+Exercism"),"8 h");
             case SATURDAY -> new StudyPlan(180,"Lineare Algebra","Betriebssysteme","Verteilte Systeme","HCI",List.of("Prog I"),"");
             case SUNDAY -> new StudyPlan(180,"Data Science","HCI","SWT","Proseminar",List.of("DSA","GBS"),"");
         };

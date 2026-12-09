@@ -102,20 +102,22 @@ public class Main extends Application {
         root.setTop(top);
     }
 
-    private VBox metric(String title, String value, String caption) {
-        return metric(title,value,caption,null);
-    }
-
     static String goalColor(int achieved, int target) {
         if (2L * achieved < target) return "goal-red";
         if (4L * achieved <= 3L * target) return "goal-yellow";
         return "goal-green";
     }
 
-    private VBox metric(String title, String value, String caption, String color) {
+    private VBox metric(String title, String value, String caption, String color, String explanation) {
         Label number=label(value,"value");
         if(color!=null) number.getStyleClass().add(color);
-        var tile=card(label(title,"muted"),number,label(caption,"muted"));
+        Label heading=label(title,"muted");
+        Tooltip tip=new Tooltip(explanation);
+        tip.setWrapText(true);
+        tip.setMaxWidth(360);
+        heading.setTooltip(tip);
+        number.setTooltip(tip);
+        var tile=card(heading,number,label(caption,"muted"));
         tile.setPrefWidth(240);
         return tile;
     }
@@ -125,11 +127,14 @@ public class Main extends Application {
         var s=history.stats(period);
         boolean week=period==7;
         var last=history.days().getLast();
-        var cards=row(metric("Letzter Score",pct(last.score()),time(last.minutes())+" Fokus"),
-                metric("Durchschnitt",pct(s.mean()),week?"Ziel   75–80 %":"Ziel   72–75 %",goalColor(s.mean(),week?7500:7200)),
-                metric("Deep Work",time(s.minutes()),week?"Ziel   25 h":"Ziel   100 h",goalColor(s.minutes(),week?1500:6000)),
-                metric("Stable Streak",""+history.streak(),"Ziel   20",goalColor(history.streak(),20)));
-        ((VBox)cards.getChildren().getFirst()).getStyleClass().add("highlight");
+        Boolean stable=store.latestStable();
+        String status=stable==null?"Status unbekannt":stable?"Stabil":"Instabil";
+        var cards=row(metric("Letzter Score",pct(last.score()),status+" · "+time(last.minutes())+" Fokus",stable==null?null:stable?"goal-green":"goal-red",
+                        "Score des letzten Eintrags inklusive Bonus und Malus. Stabil ab 60 % korrigiertem Score, 60 Minuten Fokus und Clean. Bei alten TXT-Werten fehlt dieser Status."),
+                metric("Durchschnitt",pct(s.mean()),week?"Ziel   75–80 %":"Ziel   72–75 %",goalColor(s.mean(),week?7500:7200),"Arithmetischer Mittelwert der Tages-Scores im ausgewählten Zeitraum."),
+                metric("Deep Work",time(s.minutes()),week?"Ziel   25 h":"Ziel   100 h",goalColor(s.minutes(),week?1500:6000),"Summe der gespeicherten Fokusminuten im Zeitraum. Im Wochenplan zählen die tatsächlichen Selbststudiumsminuten beider Fächer."),
+                metric("Stable Streak",""+history.streak(),"Ziel   20",goalColor(history.streak(),20),"Ein stabiler Tag erhöht den Zähler um eins. Ein instabiler Tag halbiert ihn, abgerundet. Tage ohne Eintrag zählen nicht."));
+
         var heading=row(label("Deine Übersicht","title"),gap(),
                 button("7 Tage",()->{ period=7; dashboard(); },week?"active":"soft"),
                 button("30 Tage",()->{ period=30; dashboard(); },week?"soft":"active"));
@@ -153,10 +158,10 @@ public class Main extends Application {
         }
         chart.getData().add(series);
         var graph=card(row(label("Score-Verlauf in %","section"),gap(),label("Ältester → neuester Eintrag","muted")),chart);
-        var details=row(metric("Median",pct(s.median()),week?"Ziel   75 %":"Ziel   72 %",goalColor(s.median(),week?7500:7200)),
-                metric("Minimum",pct(s.low()),week?"Ziel   60 %":"Ziel   55 %",goalColor(s.low(),week?6000:5500)),
-                metric("Standardabweichung",pct(s.deviation()),week?"Ziel   < 12 %":"Ziel   < 10 %",goalColor(week?1200:1000,s.deviation())),
-                metric("Bester Durchschnitt",pct(week?history.best7():history.best30()),week?"Ziel   95 %":"Ziel   90 %",goalColor(week?history.best7():history.best30(),week?9500:9000)));
+        var details=row(metric("Median",pct(s.median()),week?"Ziel   75 %":"Ziel   72 %",goalColor(s.median(),week?7500:7200),"Mittlerer Score der sortierten Tageswerte. Bei gerader Anzahl zählt der Mittelwert der beiden mittleren Werte."),
+                metric("Minimum",pct(s.low()),week?"Ziel   60 %":"Ziel   55 %",goalColor(s.low(),week?6000:5500),"Niedrigster Tages-Score im ausgewählten Zeitraum."),
+                metric("Standardabweichung",pct(s.deviation()),week?"Ziel   < 12 %":"Ziel   < 10 %",goalColor(week?1200:1000,s.deviation()),"Streuung der Tages-Scores um ihren Durchschnitt in Prozentpunkten. Kleine Werte bedeuten gleichmäßigere Tage. Die Ampel vergleicht Zielgrenze geteilt durch Streuung mit 50 % und 75 %."),
+                metric("Bester Durchschnitt",pct(week?history.best7():history.best30()),week?"Ziel   95 %":"Ziel   90 %",goalColor(week?history.best7():history.best30(),week?9500:9000),"Höchster bisher gespeicherter Durchschnitt für ein Fenster dieser Länge."));
         var body=new VBox(14,heading,cards,graph,details);
         if(previous!=null) {
             var p=previous.stats(period);
@@ -194,7 +199,7 @@ public class Main extends Application {
         final Button save=button("Tag speichern",this::save,"primary");
         Score result;
         StudyPlan plan;
-        boolean weekly, ready;
+        boolean weekly, historical, ready;
         final TextField firstMinutes=new TextField("0"), secondMinutes=new TextField("0");
         VBox gemini, automations;
         final List<String> weeklyModes=List.of("Wochenplan","Klausurenphase","Besuch","Semesterferien");
@@ -231,7 +236,7 @@ public class Main extends Application {
         }
         void rebuild() {
             int id=modeId();
-            fields.getChildren().setAll(field("Tagesmodus",mode));
+            fields.getChildren().setAll(label(historical ? "Gespeicherter Tagesplan · "+mode.getValue() : "Wochenplantag","section"));
             if(weekly) {
                 if(!plan.work().isEmpty()) fields.getChildren().add(label("Arbeitstag · "+plan.work()+" · flexibler Beginn","muted"));
                 String target=" (Ziel "+plan.goal()+" min)";
@@ -263,7 +268,7 @@ public class Main extends Application {
                 data.add(firstMinutes.getText()).add(secondMinutes.getText());
                 for(var group:List.of(gemini,automations))
                     for(var node:group.getChildren()) data.add(((CheckBox)node).isSelected()?"1":"0");
-                return "W1;"+data;
+                return (historical?"W1;":"W2;")+data;
             }
             return data.toString();
         }
@@ -272,9 +277,10 @@ public class Main extends Application {
             date.setValue(day);
             try {
                 original=store.form(day);
-                weekly=original==null || original.startsWith("W1;");
+                historical=original!=null && !original.startsWith("W2;");
+                weekly=!historical || original.startsWith("W1;");
                 if(weekly) {
-                    plan=StudyPlan.on(day.getDayOfWeek());
+                    plan=StudyPlan.on(day.getDayOfWeek(),historical);
                     mode.getItems().setAll(weeklyModes);
                     mode.getSelectionModel().selectFirst();
                     gemini=checks(plan.geminiFirst(),plan.geminiSecond());
@@ -306,7 +312,6 @@ public class Main extends Application {
                 new Entry().open(chosen);
             });
             header("Zur Übersicht",Main.this::dashboard);
-            mode.setOnAction(e->rebuild());
             early.setOnAction(e->rebuild());
             late.setOnAction(e->update());
             sport.setOnAction(e->update());

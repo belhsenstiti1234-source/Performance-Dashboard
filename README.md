@@ -1,6 +1,6 @@
 # Performance Dashboard
 
-JavaFX-Desktop-App für den Daily Identity Score mit sieben Tagesmodi, Live-Vorschau, Wochen- und Monatsvergleich. Alle Daten liegen lokal im Projektordner.
+JavaFX-Desktop-App für den Daily Identity Score mit automatischem Wochenplan, Live-Vorschau, Wochen- und Monatsvergleich. Alle Daten liegen lokal im Projektordner.
 
 ## Start
 
@@ -11,7 +11,7 @@ JavaFX-Desktop-App für den Daily Identity Score mit sieben Tagesmodi, Live-Vors
 ## Tagesablauf
 
 1. „Tag erfassen“ öffnet den heutigen Tag. Für Nachträge zuerst das Datum wählen. Beim Wechsel des Datums werden ungespeicherte Eingaben verworfen.
-2. Modus und tatsächliche Zeiten eintragen. Prüfe die vorbelegten Uhrzeiten. Die Schichtmodi verwenden wie das C-Programm feste Minutenstufen bis 120.
+2. Tatsächliche Minuten pro Fach eintragen. Jedes Fach zählt bis zu 40 % des Deep-Work-Ziels. Montag gilt ein Ziel von 120 Minuten je Fach, Donnerstag und Freitag 90 Minuten, sonst 180 Minuten. Gemini und Automationen zählen insgesamt je 10 %. Bereits erfasste Tage behalten beim Bearbeiten ihre damaligen Regeln.
 3. Der Bonus wird ab 60 Minuten Fokus, Clean und 60 % korrigiertem Score aktiv. Maximal 10 Bonuspunkte, je 3 Punkte Abzug. Werte über 100 % sind möglich.
 4. Speichern bestätigen. Einen bereits erfassten Tag erneut auswählen, um seine Eingaben zu bearbeiten. Stabile Tage erhöhen den Streak um eins, sonst halbiert er sich abgerundet. Eine Korrektur berechnet alle folgenden Fenster erneut.
 

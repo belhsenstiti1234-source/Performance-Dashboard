@@ -35,6 +35,10 @@ final class Store implements AutoCloseable {
         } catch(Exception e) { db.rollback(); db.close(); throw e; }
     }
 
+    private Boolean latestStable;
+
+    Boolean latestStable() { return latestStable; }
+
     History load() throws SQLException {
         var rows=new ArrayList<History.Day>();
         try(var st=db.createStatement()) {
@@ -48,7 +52,12 @@ final class Store implements AutoCloseable {
             }
             // Änderungen an alten Tagen wirken sich auch auf spätere Rekorde und Streaks aus.
             try(var r=st.executeQuery("SELECT score,clean,minutes,stable FROM days ORDER BY date")) {
-                while(r.next()) h=h.append(new History.Day(r.getInt(1),r.getBoolean(2),r.getInt(3)),r.getBoolean(4));
+                Boolean stable=null;
+                while(r.next()) {
+                    stable=r.getBoolean(4);
+                    h=h.append(new History.Day(r.getInt(1),r.getBoolean(2),r.getInt(3)),stable);
+                }
+                latestStable=stable;
             }
             return h;
         }
