@@ -181,6 +181,11 @@ public class Main extends Application {
         final VBox fields=new VBox(12), preview=card();
         final Button save=button("Tag speichern",this::save,"primary");
         Score result;
+        StudyPlan plan;
+        boolean weekly, ready;
+        final TextField firstMinutes=new TextField("0"), secondMinutes=new TextField("0");
+        VBox gemini, automations;
+        final List<String> weeklyModes=List.of("Wochenplan","Klausurenphase","Besuch","Semesterferien");
 
         ComboBox<String> choice(String... items) {
             var c=new ComboBox<String>();
@@ -201,14 +206,26 @@ public class Main extends Application {
         int count(VBox group) {
             return (int)group.getChildren().stream().filter(n->((CheckBox)n).isSelected()).count();
         }
-        int modeId() { return mode.getSelectionModel().getSelectedIndex()+1; }
+        int modeId() { if(!weekly) return mode.getSelectionModel().getSelectedIndex()+1;
+            return switch(mode.getValue()) {
+                case "Klausurenphase" -> 1;
+                case "Besuch" -> 5;
+                case "Semesterferien" -> 7;
+                default -> 8;
+            }; }
         HBox field(String name, Control input) {
             input.setPrefWidth(184);
             return row(label(name,"plain"),gap(),input);
         }
         void rebuild() {
             int id=modeId();
-            fields.getChildren().setAll(field("Tagesmodus",mode),
+            fields.getChildren().setAll(field("Tagesmodus",mode));
+            if(weekly) {
+                if(!plan.work().isEmpty()) fields.getChildren().add(label("Arbeitstag · "+plan.work()+" · flexibler Beginn","muted"));
+                String target=" (Ziel "+plan.goal()+" min)";
+                fields.getChildren().addAll(field(plan.first()+target,firstMinutes),field(plan.second()+target,secondMinutes),
+                        label("Gemini · je 5 %","section"),gemini,label("Automationen · insgesamt 10 %","section"),automations);
+            } else fields.getChildren().add(
                     field(id==4?"Fokus am Morgen (min)":"Deep Work (min)",id==3?early:id==4?late:minutes));
             if(id==3 && early.getValue().equals("0")) fields.getChildren().add(field("NotebookLM-Einheiten (0–3)",units));
             if(id==6) fields.getChildren().addAll(field("Veranstaltungen (0–20)",lectures),field("Davon aktiv",active));
@@ -230,6 +247,12 @@ public class Main extends Application {
             for(var c:List.of(mode,sport,early,late)) data.add(""+c.getSelectionModel().getSelectedIndex());
             for(var f:List.of(minutes,bed,wake,units,lectures,active)) data.add(f.getText().replace(";",""));
             for(var c:boxes()) data.add(c.isSelected()?"1":"0");
+            if(weekly) {
+                data.add(firstMinutes.getText()).add(secondMinutes.getText());
+                for(var group:List.of(gemini,automations))
+                    for(var node:group.getChildren()) data.add(((CheckBox)node).isSelected()?"1":"0");
+                return "W1;"+data;
+            }
             return data.toString();
         }
         void open(LocalDate day) {
@@ -237,14 +260,29 @@ public class Main extends Application {
             date.setValue(day);
             try {
                 original=store.form(day);
+                weekly=original==null || original.startsWith("W1;");
+                if(weekly) {
+                    plan=StudyPlan.on(day.getDayOfWeek());
+                    mode.getItems().setAll(weeklyModes);
+                    mode.getSelectionModel().selectFirst();
+                    gemini=checks(plan.geminiFirst(),plan.geminiSecond());
+                    automations=checks(plan.automations().toArray(String[]::new));
+                }
                 if(original!=null) {
-                    var values=Arrays.asList(original.split(";",-1)).iterator();
+                    var values=Arrays.asList((weekly?original.substring(3):original).split(";",-1)).iterator();
                     for(var c:List.of(mode,sport,early,late)) c.getSelectionModel().select(Integer.parseInt(values.next()));
                     for(var f:List.of(minutes,bed,wake,units,lectures,active)) f.setText(values.next());
                     for(var c:boxes()) c.setSelected(values.next().equals("1"));
+                    if(weekly) {
+                        firstMinutes.setText(values.next());
+                        secondMinutes.setText(values.next());
+                        for(var group:List.of(gemini,automations))
+                            for(var node:group.getChildren()) ((CheckBox)node).setSelected(values.next().equals("1"));
+                    }
                     save.setText("Änderungen speichern");
                 }
             } catch(Exception e) { error(e); return; }
+            ready=true;
             date.setOnAction(e->{
                 LocalDate chosen=date.getValue();
                 if(chosen==null || chosen.equals(day)) return;
@@ -260,7 +298,7 @@ public class Main extends Application {
             early.setOnAction(e->rebuild());
             late.setOnAction(e->update());
             sport.setOnAction(e->update());
-            for(var f:List.of(minutes,bed,wake,units,lectures,active)) f.textProperty().addListener(o->update());
+            for(var f:List.of(minutes,bed,wake,units,lectures,active,firstMinutes,secondMinutes)) f.textProperty().addListener(o->update());
             for(var c:List.of(clean,recent,nap)) c.selectedProperty().addListener(o->update());
             var form=new VBox(16,row(label(original==null?"Tag erfassen":"Tag bearbeiten","title"),gap(),date),card(label("Fokus & Erholung","section"),fields),
                     card(label("Abendroutine","section"),habits),card(label("Bonus  ·  maximal +10 Punkte","section"),bonus),
@@ -288,9 +326,13 @@ public class Main extends Application {
         }
         HBox item(String name,int value) { return row(label(name,"muted"),gap(),label(pct(value),"plain")); }
         void update() {
+            if(!ready) return;
             try {
                 int id=modeId();
-                int m=id==3?Integer.parseInt(early.getValue()):id==4?Integer.parseInt(late.getValue()):read(minutes,1000,"Fokus");
+                int a=weekly?read(firstMinutes,1440,plan.first()):0;
+                int b=weekly?read(secondMinutes,1440,plan.second()):0;
+                if(a+b>1440) throw new IllegalArgumentException("Zusammen maximal 1440 Minuten pro Tag.");
+                int m=weekly?a+b:id==3?Integer.parseInt(early.getValue()):id==4?Integer.parseInt(late.getValue()):read(minutes,1000,"Fokus");
                 int events=id==6?read(lectures,20,"Veranstaltungen"):0;
                 int extra=0;
                 for(int i=0;i<9;i++) if(((CheckBox)bonus.getChildren().get(i)).isSelected())
@@ -299,6 +341,8 @@ public class Main extends Application {
                         id==6?read(active,events,"Aktive Termine"):0,id==5?0:clock(bed),clock(wake),
                         sport.getSelectionModel().getSelectedIndex(),recent.isSelected(),clean.isSelected(),
                         count(habits),nap.isSelected(),extra,count(malus));
+                int earned=weekly?plan.earned(a,b,count(gemini),count(automations)):0;
+                if(weekly) result=plan.apply(result,id,earned);
                 Score r=result;
                 bonus.setDisable(!r.stable());
                 save.setDisable(false);
@@ -309,6 +353,7 @@ public class Main extends Application {
                         new Separator(),item("Basis",r.raw()),item("Korrigiert  × "+number(r.factor()),r.corrected()),
                         item("+ Bonus",r.extra()),item("− Malus",r.penalty()),
                         label("Stabil ab 60 % korrigiert,\n60 min Fokus und Clean.","muted"));
+                if(weekly) preview.getChildren().add(2,label("Wochenplan erfüllt · "+pct((earned*100+plan.goal()/2)/plan.goal()),"accent"));
             } catch(IllegalArgumentException ex) {
                 save.setDisable(true);
                 bonus.setDisable(true);
