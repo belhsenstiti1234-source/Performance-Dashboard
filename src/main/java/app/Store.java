@@ -36,6 +36,21 @@ final class Store implements AutoCloseable {
     }
 
     private Boolean latestStable;
+    private List<LocalDate> dates=List.of();
+    static final LocalDate START=LocalDate.of(2026,11,12), END=START.plusDays(29);
+    boolean dated(){return !dates.isEmpty();}
+    LocalDate date(int i){return dates.get(i);}
+    boolean archived(LocalDate day){return dated()&&!day.isBefore(START)&&!day.isAfter(END);}
+    // Match only the confirmed source series. Do not assign arbitrary imports or
+    // empty placeholder rows to this calendar window.
+    static boolean known(List<History.Day> rows) {
+        String values=String.join(",",rows.stream().map(d->Integer.toString(d.score())).toList());
+        try {
+            var hash=java.security.MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(hash.digest(values.getBytes(java.nio.charset.StandardCharsets.US_ASCII)))
+                .equals("eb0543184d7c8b11e984831ebd90961684eda27bddca19cb0dfaf9558e008f05");
+        } catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}
+    }
 
     Boolean latestStable() { return latestStable; }
 
@@ -50,14 +65,22 @@ final class Store implements AutoCloseable {
                 if(!r.next() || rows.size()!=30) throw new SQLException("Unvollständige Ausgangsdaten");
                 h=new History(List.copyOf(rows),r.getInt(1),r.getInt(2),r.getInt(3));
             }
+            var timeline=new ArrayList<LocalDate>();
+            if(known(rows))for(int i=0;i<30;i++)timeline.add(START.plusDays(i));
             // Änderungen an alten Tagen wirken sich auch auf spätere Rekorde und Streaks aus.
-            try(var r=st.executeQuery("SELECT score,clean,minutes,stable FROM days ORDER BY date")) {
+            try(var r=st.executeQuery("SELECT score,clean,minutes,stable,date FROM days ORDER BY date")) {
                 Boolean stable=null;
                 while(r.next()) {
+                    if(!timeline.isEmpty()){
+                        var day=LocalDate.parse(r.getString(5));
+                        // Confirmed archive including Dec 8 takes precedence. Keep original SQL records.
+                        if(!day.isAfter(END)) continue;
+                        timeline.removeFirst();timeline.add(day);
+                    }
                     stable=r.getBoolean(4);
                     h=h.append(new History.Day(r.getInt(1),r.getBoolean(2),r.getInt(3)),stable);
                 }
-                latestStable=stable;
+                latestStable=stable;dates=List.copyOf(timeline);
             }
             return h;
         }

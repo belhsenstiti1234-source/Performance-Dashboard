@@ -19,10 +19,12 @@ public class Main extends Application {
     private int period=30;
     private Stage stage;
     private Store store;
+    private Cloud cloud;
+    private boolean editing;
     private Updates updates;
     private final Properties names=new Properties();
 
-    @Override public void stop() throws Exception { if(store!=null) store.close(); }
+    @Override public void stop() throws Exception { if(cloud!=null) cloud.close(); if(store!=null) store.close(); }
     private void export() {
         try {
             history.write(Path.of("scores30.txt"));
@@ -86,18 +88,21 @@ public class Main extends Application {
         scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/style.css")).toExternalForm());
         stage.setScene(scene);
         stage.getIcons().add(new javafx.scene.image.Image(getClass().getResourceAsStream("/icon.png")));
-        stage.setTitle("Performance Dashboard " + Updates.VERSION);
-        if(Boolean.getBoolean("dashboard.installed")) updates = new Updates(stage);
+        stage.setTitle("Performance Dashboard " + Updates.VERSION+" · Cloud Sync");
+        updates = new Updates(stage);
         stage.setMinWidth(930);
         stage.setMinHeight(600);
+        cloud=new Cloud(file,()->{try{history=store.load();previous=null;if(!editing)dashboard();}catch(Exception e){error(e);}});
+        var syncLabel=label("","muted");syncLabel.textProperty().bind(cloud.status);
+        syncLabel.setPadding(new Insets(5,20,7,30));root.setBottom(syncLabel);cloud.sync();
         dashboard();
         stage.show();
-        if(updates!=null) updates.check(false);
+        updates.check(false);
     }
 
     private void header(String action, Runnable callback) {
         var top=row(label("P","logo"),label("Performance Dashboard","brand"),gap(),
-                button("TXT exportieren",this::export,"soft"),updates==null ? label("●   SQLite lokal","muted") : updates.button(),button(action,callback,"primary"));
+                button("Cloud",()->cloud.open(stage),"soft"),button("TXT exportieren",this::export,"soft"),updates.button(),button(action,callback,"primary"));
         top.getStyleClass().add("header");
         root.setTop(top);
     }
@@ -123,6 +128,7 @@ public class Main extends Application {
     }
 
     private void dashboard() {
+        editing=false;
         header("+   Tag erfassen",()->new Entry().open(LocalDate.now()));
         var s=history.stats(period);
         boolean week=period==7;
@@ -140,6 +146,14 @@ public class Main extends Application {
                 button("30 Tage",()->{ period=30; dashboard(); },week?"soft":"active"));
         var x=new NumberAxis(1,period,week?1:3);
         x.setMinorTickVisible(false);
+        var fmt=java.time.format.DateTimeFormatter.ofPattern("dd.MM.");
+        if(store.dated()) {
+            var dates=java.util.stream.IntStream.range(30-period,30).mapToObj(store::date).toList();
+            x.setTickLabelFormatter(new javafx.util.StringConverter<Number>(){
+                public String toString(Number n){int i=n.intValue()-1;return i>=0&&i<dates.size()?dates.get(i).format(fmt):"";}
+                public Number fromString(String value){return 0;}
+            });
+        }
         var y=new NumberAxis();
         y.setMinorTickVisible(false);
         var chart=new AreaChart<Number,Number>(x,y);
@@ -152,12 +166,12 @@ public class Main extends Application {
             Day d=history.days().get(29-period+i);
             var point=new XYChart.Data<Number,Number>(i,d.score()/100.0);
             var dot=new StackPane();
-            Tooltip.install(dot,new Tooltip(pct(d.score())+"   •   "+time(d.minutes())+"   •   Clean "+(d.clean()?"+":"−")));
+            Tooltip.install(dot,new Tooltip((store.dated()?store.date(29-period+i).format(fmt)+"   •   ":"")+pct(d.score())+"   •   "+time(d.minutes())+"   •   Clean "+(d.clean()?"+":"−")));
             point.setNode(dot);
             series.getData().add(point);
         }
         chart.getData().add(series);
-        var graph=card(row(label("Score-Verlauf in %","section"),gap(),label("Ältester → neuester Eintrag","muted")),chart);
+        var graph=card(row(label("Score-Verlauf in %","section"),gap(),label(store.dated()?store.date(30-period).format(fmt)+" → "+store.date(29).format(fmt):"Ältester → neuester Eintrag","muted")),chart);
         var details=row(metric("Median",pct(s.median()),week?"Ziel   75 %":"Ziel   72 %",goalColor(s.median(),week?7500:7200),"Mittlerer Score der sortierten Tageswerte. Bei gerader Anzahl zählt der Mittelwert der beiden mittleren Werte."),
                 metric("Minimum",pct(s.low()),week?"Ziel   60 %":"Ziel   55 %",goalColor(s.low(),week?6000:5500),"Niedrigster Tages-Score im ausgewählten Zeitraum."),
                 metric("Standardabweichung",pct(s.deviation()),week?"Ziel   < 12 %":"Ziel   < 10 %",goalColor(week?1200:1000,s.deviation()),"Streuung der Tages-Scores um ihren Durchschnitt in Prozentpunkten. Kleine Werte bedeuten gleichmäßigere Tage. Die Ampel vergleicht Zielgrenze geteilt durch Streuung mit 50 % und 75 %."),
@@ -309,8 +323,13 @@ public class Main extends Application {
                     new Alert(Alert.AlertType.WARNING,"Bitte heute oder einen früheren Tag wählen.").showAndWait();
                     return;
                 }
+                if(store.dated()&&!chosen.isAfter(Store.END)){
+                    new Alert(Alert.AlertType.INFORMATION,"Der Verlauf bis 11.12.2026 ist archiviert. Neue Formulare sind ab 12.12.2026 möglich.").showAndWait();
+                    return;
+                }
                 new Entry().open(chosen);
             });
+            editing=true;
             header("Zur Übersicht",Main.this::dashboard);
             early.setOnAction(e->rebuild());
             late.setOnAction(e->update());
@@ -385,7 +404,9 @@ public class Main extends Application {
             confirm.setHeaderText(pct(result.total())+" für "+date.getValue()+" speichern?");
             if(confirm.showAndWait().orElse(ButtonType.CANCEL)!=ButtonType.OK) return;
             try {
+                if(store.dated()&&!date.getValue().isAfter(Store.END))throw new IllegalArgumentException("Archivierter Tag");
                 store.save(date.getValue(),result,encode(),original);
+                cloud.sync();
                 var next=store.load();
                 previous=history;
                 history=next;

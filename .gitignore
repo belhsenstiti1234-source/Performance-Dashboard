@@ -9,3 +9,6 @@ private.properties
 dist/
 /Performance-Dashboard-Setup.exe
 /update.properties
+
+.dashboard-session
+session*.tmp

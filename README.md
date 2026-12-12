@@ -1,6 +1,10 @@
 # Performance Dashboard
 
-JavaFX-Desktop-App für den Daily Identity Score mit automatischem Wochenplan, Live-Vorschau, Wochen- und Monatsvergleich. Alle Daten liegen lokal im Projektordner.
+JavaFX-Desktop-App für den Daily Identity Score mit automatischem Wochenplan, Live-Vorschau, Wochen- und Monatsvergleich. Die App speichert lokal. Der optionale Cloud-Dialog ist für das Supabase-Projekt von Belhassen konfiguriert.
+
+## Cloud Sync
+
+Vor der ersten Synchronisierung das vorhandene Supabase-Schema mit Sync.sql ergänzen. Unter Cloud anmelden. Der Abgleich läuft bei gespeicherter Sitzung nach dem Start, beim Speichern und jede Minute. Bei Konflikten bleiben beide Versionen erhalten. Die erste Anmeldung bindet die lokale Datenbank an das Konto. Vollständige Formulare inklusive Schlafzeiten und Gewohnheiten werden synchronisiert. Die Windows-Sitzung wird optional mit DPAPI gesichert. Diese Quellversion ist für das bisherige Supabase-Projekt konfiguriert. Für andere Projekte BASE und KEY in Cloud.java ersetzen. Die folgenden Startanweisungen gelten für den Quellcode.
 
 ## Start
 
@@ -37,9 +41,9 @@ Grundlage ist das bereitgestellte C-Programm tag.c. Eingesetzt werden [OpenJFX](
 
 Lade [Performance-Dashboard-Setup.exe](https://github.com/belhsenstiti1234-source/Performance-Dashboard/releases/latest/download/Performance-Dashboard-Setup.exe) aus dem neuesten stabilen Release. Das ältere Setup ohne Update-Funktion benötigt einmalig das neue Setup. Schließe vorher alle Dashboard-Fenster. Das Setup enthält Java und JavaFX für Windows x64, erstellt eine Desktop-Verknüpfung und ist nicht digital signiert.
 
-Die installierte App nutzt `%LOCALAPPDATA%\PerformanceDashboard\Data` für SQLite, Sicherung und TXT-Export. Dieser Ordner bleibt bei Aktualisierung und Deinstallation erhalten. Beim ersten Start ohne Datenbank kannst du eine Kopie aus dem Projekt übernehmen. Die Entwicklungsversion aus IntelliJ oder Start.bat arbeitet weiterhin im Projektordner. Die beiden Datenbanken synchronisieren sich nicht.
+Bei vorhandener Cloud-Datenbank in `%LOCALAPPDATA%\PerformanceDashboardSync` verwendet der Windows-Launcher diese weiter. Sonst nutzt die installierte App `%LOCALAPPDATA%\PerformanceDashboard\Data` für SQLite, Sicherung und TXT-Export. Dieser Ordner bleibt bei Aktualisierung und Deinstallation erhalten. Beim ersten Start ohne Datenbank kannst du eine Kopie aus dem Projekt übernehmen. Die Entwicklungsversion aus IntelliJ oder Start.bat arbeitet weiterhin im Projektordner. Lokale Dateien bleiben getrennt. Nur bei Anmeldung mit demselben Konto erfolgt ein Abgleich über Supabase.
 
-Nur die installierte App prüft beim Start im Hintergrund die öffentliche Datei update.properties bei GitHub. Bei Verbindungsproblemen bleibt das Dashboard benutzbar. „Updates prüfen“ wiederholt die Anfrage. Es werden keine Scores übermittelt. Ein neues Setup wird nach Zustimmung aus dem passenden Versionstag geladen und per SHA-256 mit dem Manifest verglichen. Das prüft die Integrität, ersetzt keine unabhängige Signatur. Speichere offene Eingaben vor der zweiten Bestätigung. Sie startet das Setup und beendet die App. Nach einem Abbruch kannst du die Prüfung wiederholen.
+Die App prüft beim Start im Hintergrund die öffentliche Datei update.properties bei GitHub. Bei Verbindungsproblemen bleibt das Dashboard benutzbar. „Updates prüfen“ wiederholt die Anfrage. Es werden keine Scores übermittelt. Ein neues Setup wird nach Zustimmung aus dem passenden Versionstag geladen und per SHA-256 mit dem Manifest verglichen. Das prüft die Integrität, ersetzt keine unabhängige Signatur. Speichere offene Eingaben vor der zweiten Bestätigung. Sie startet das Setup und beendet die App. Nach einem Abbruch kannst du die Prüfung wiederholen.
 
 ## Version veröffentlichen
 

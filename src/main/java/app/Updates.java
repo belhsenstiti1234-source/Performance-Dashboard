@@ -120,7 +120,7 @@ final class Updates {
                     status("Updates prüfen",false);
                     if(!owner.isShowing()) return;
                     if(!release.newerThan(VERSION)) {
-                        if(manual) info("Keine neuere Version verfügbar.");
+                        if(manual) info("Keine neuere Version verfügbar. GitHub meldet Version "+release.version()+".");
                     } else if(ask("Version "+release.version()+" verfügbar",
                             "Installiert ist "+VERSION+". Das Windows-Setup von GitHub herunterladen und prüfen? Deine Daten bleiben lokal.",
                             "Herunterladen")) download(release);
