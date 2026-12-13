@@ -386,7 +386,7 @@ public class Main extends Application {
                         label(r.stable()?"●   Stabil  ·  Bonus aktiv":"○   Bonus gesperrt","accent"),
                         item("Deep Work",r.focus()),item("Schlaf",r.sleep()),item("Sport",r.sport()),
                         item("Clean",r.clean()),item("Struktur",r.routine()),item("Recovery",r.recovery()),
-                        new Separator(),item("Basis",r.raw()),item("Korrigiert  × "+number(r.factor()),r.corrected()),
+                        new Separator(),item("Basis",r.raw()),item("Korrigiert  × "+r.factor().display(),r.corrected()),
                         item("+ Bonus",r.extra()),item("− Malus",r.penalty()),
                         label("Stabil ab 60 % korrigiert,\n60 min Fokus und Clean.","muted"));
                 if(weekly) preview.getChildren().add(2,label("Wochenplan erfüllt · "+pct((earned*100+plan.goal()/2)/plan.goal()),"accent"));

@@ -4,9 +4,17 @@ import static java.lang.Math.*;
 
 // Alle Punkte in Hundertsteln. Die Reihenfolge der Rundungen entspricht tag.c.
 record Score(int focus, int sleep, int sport, int clean, int routine, int recovery,
-             int factor, int bonus, int penalty, int minutes) {
+             Factor factor, int bonus, int penalty, int minutes) {
     int raw() { return focus + sleep + sport + clean + routine + recovery; }
-    int corrected() { return raw() * factor / 100; }
+    record Factor(int numerator, int denominator) {
+        int apply(int points) { return (int)((long)points * numerator / denominator); }
+        String display() {
+            return new java.text.DecimalFormat("0.00##",
+                java.text.DecimalFormatSymbols.getInstance(java.util.Locale.GERMANY))
+                .format((double)numerator / denominator);
+        }
+    }
+    int corrected() { return factor.apply(raw()); }
     boolean stable() { return clean > 0 && minutes >= 60 && corrected() >= 6000; }
     int extra() { return stable() ? min(bonus, 1000) : 0; }
     int total() { return max(0, corrected() + extra() - penalty); }
@@ -49,7 +57,7 @@ record Score(int focus, int sleep, int sport, int clean, int routine, int recove
         if (level == 1 && !recent && mode != 3 && mode != 5) sport /= 2;
         return new Score(focus, sleepPoints(mode, bed, wake), sport,
                 clean ? (mode == 1 ? 1500 : 1800) : 0, habits*(mode == 1 ? 150 : 250),
-                mode == 3 && nap ? 500 : 0, mode == 3 || mode == 4 ? 100 : multiplier(m),
+                mode == 3 && nap ? 500 : 0, new Factor(mode == 3 || mode == 4 ? 100 : multiplier(m), 100),
                 bonus, penalties*300, m);
     }
 }

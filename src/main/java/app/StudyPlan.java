@@ -27,24 +27,16 @@ record StudyPlan(int goal, String first, String second, String geminiFirst, Stri
                 + goal * (5 * gemini + 10 * automation / automations.size());
     }
 
-    int factor(int earned) {
-        if (earned == 0) return 60;
-        int sixths = (6 * earned + 100 * goal - 1) / (100 * goal);
-        return switch(sixths) {
-            case 1 -> 70;
-            case 2 -> 80;
-            case 3 -> 90;
-            case 4 -> 100;
-            case 5 -> 105;
-            case 6 -> 110;
-            default -> throw new IllegalArgumentException("Ungültige Planerfüllung");
-        };
+    // 0,60 + 0,50 × Ist/Soll. Nur die Summe begrenzen, den Faktor nie vorrunden.
+    Score.Factor factor(int minutes) {
+        int target = 2 * goal;
+        return new Score.Factor(60 * target + 50 * Math.min(minutes, target), 100 * target);
     }
 
     Score apply(Score base, int mode, int earned) {
         int max = mode == 1 ? 6000 : 4200;
         int focus = (max * earned + 50 * goal) / (100 * goal);
         return new Score(focus,base.sleep(),base.sport(),base.clean(),base.routine(),base.recovery(),
-                factor(earned),base.bonus(),base.penalty(),base.minutes());
+                factor(base.minutes()),base.bonus(),base.penalty(),base.minutes());
     }
 }

@@ -12,6 +12,11 @@ Vor der ersten Synchronisierung das vorhandene Supabase-Schema mit Sync.sql erg�
 - Windows, Linux und macOS mit JDK 21 und Maven – im Projektordner `mvn clean test javafx:run` ausführen. In IntelliJ die pom.xml als Maven-Projekt öffnen und das Ziel javafx:run starten.
 - Tests separat mit `mvn test` ausführen. Die App benötigt keinen Datenbankserver.
 
+## Planfaktor ab 1.4.1
+
+Für Wochenplantage gilt `0,60 + 0,50 × min(1, (A + B) / (2 × Ziel je Fach))`.
+Alle Minuten beider Fächer zählen zusammen. Die getrennten Fachgrenzen, Gemini und Automationen bleiben für die Fokuspunkte erhalten. Die Berechnung verwendet den exakten Bruch. Bereits gespeicherte Scores bleiben bis zur erneuten Bearbeitung unverändert.
+
 ## Tagesablauf
 
 1. „Tag erfassen“ öffnet den heutigen Tag. Für Nachträge zuerst das Datum wählen. Beim Wechsel des Datums werden ungespeicherte Eingaben verworfen.
