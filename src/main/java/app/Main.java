@@ -294,7 +294,7 @@ public class Main extends Application {
                 historical=original!=null && !original.startsWith("W2;");
                 weekly=!historical || original.startsWith("W1;");
                 if(weekly) {
-                    plan=StudyPlan.on(day.getDayOfWeek(),historical);
+                    plan=StudyPlan.on(day.getDayOfWeek(),historical,original);
                     mode.getItems().setAll(weeklyModes);
                     mode.getSelectionModel().selectFirst();
                     gemini=checks(plan.geminiFirst(),plan.geminiSecond());

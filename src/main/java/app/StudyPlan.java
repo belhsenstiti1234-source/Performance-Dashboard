@@ -10,13 +10,19 @@ record StudyPlan(int goal, String first, String second, String geminiFirst, Stri
     }
 
     static StudyPlan on(DayOfWeek day, boolean historicalTargets) {
+        return on(day, historicalTargets, null);
+    }
+
+    static StudyPlan on(DayOfWeek day, boolean historicalTargets, String form) {
+        // Old W2 entries on Tue/Fri/Sat have 34 common fields and one automation.
+        boolean previous = historicalTargets || (form != null && form.split(";", -1).length == 36);
         return switch(day) {
             case MONDAY -> new StudyPlan(120,"Betriebssysteme","Proseminar","Data Science","HCI",List.of("SWEETS+Exercism","Algebra"),"4,5 h");
-            case TUESDAY -> new StudyPlan(180,"Lineare Algebra","DSA","GBS","SWT",List.of("Prog I"),"");
+            case TUESDAY -> new StudyPlan(180,"Lineare Algebra","DSA","GBS","SWT",previous ? List.of("Prog I") : List.of("Prog I","HCI"),"");
             case WEDNESDAY -> new StudyPlan(180,"Programmieren I","Software-Technik","Verteilte Systeme","Data Science",List.of("DSA","GBS"),"");
             case THURSDAY -> new StudyPlan(historicalTargets ? 120 : 90,"Programmieren I","Verteilte Systeme","SWT","HCI",List.of("SWEETS+Exercism","Algebra"),"7,5 h");
-            case FRIDAY -> new StudyPlan(historicalTargets ? 120 : 90,"DSA","Verteilte Systeme","GBS","SWT",List.of("SWEETS+Exercism"),"8 h");
-            case SATURDAY -> new StudyPlan(180,"Lineare Algebra","Betriebssysteme","Verteilte Systeme","HCI",List.of("Prog I"),"");
+            case FRIDAY -> new StudyPlan(historicalTargets ? 120 : 90,"DSA","Verteilte Systeme","GBS","SWT",previous ? List.of("SWEETS+Exercism") : List.of("SWEETS+Exercism","HCI"),"8 h");
+            case SATURDAY -> new StudyPlan(180,"Lineare Algebra","Betriebssysteme","Verteilte Systeme","HCI",previous ? List.of("Prog I") : List.of("Prog I","SWT"),"");
             case SUNDAY -> new StudyPlan(180,"Data Science","HCI","SWT","Proseminar",List.of("DSA","GBS"),"");
         };
     }

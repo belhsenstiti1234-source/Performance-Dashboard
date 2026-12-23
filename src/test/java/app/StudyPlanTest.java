@@ -52,9 +52,22 @@ class StudyPlanTest {
         }
     }
 
+    @Test void newAndSavedAutomations() {
+        for (var day : java.util.List.of(DayOfWeek.TUESDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY)) {
+            var current = StudyPlan.on(day);
+            var old = StudyPlan.on(day, false, "W2;" + "0;".repeat(34) + "1");
+            assertEquals(day == DayOfWeek.SATURDAY ? "SWT" : "HCI", current.automations().get(1));
+            assertEquals(java.util.List.of(current.automations().getFirst()), old.automations());
+            assertEquals(current, StudyPlan.on(day, false, "W2;" + "0;".repeat(35) + "1"));
+            assertEquals(5 * current.goal(), current.earned(0,0,0,1));
+            assertEquals(old.earned(0,0,0,1), current.earned(0,0,0,2));
+        }
+    }
+
     @Test void allDays() {
         for(var day:DayOfWeek.values()){
             var p=StudyPlan.on(day);
+            assertEquals(2,p.automations().size());
             assertEquals(100*p.goal(),p.earned(p.goal(),p.goal(),2,p.automations().size()));
         }
     }
